@@ -28,6 +28,7 @@
   <p id="target" class="hint"></p>
   <p class="hint">หากแอป Obsidian เด้งขึ้นมาแต่ไม่สลับหน้า แปลว่าไม่มีไฟล์ชื่อนี้อยู่ในโฟลเดอร์คลัง</p>
   <a id="open" class="btn" href="#">เปิดแอป Obsidian (ปุ่มสำรอง)</a>
+  <a id="search" class="btn secondary" href="#">🔍 ค้นหาไฟล์ชื่อใกล้เคียงในคลัง (Search)</a>
   <button id="swap" class="secondary" type="button">สลับชื่อคลังสำรอง</button>
   <p class="hint" id="hint"></p>
 </main>
@@ -49,6 +50,7 @@
   var fileEl = document.getElementById("file");
   var targetEl = document.getElementById("target");
   var openEl = document.getElementById("open");
+  var searchEl = document.getElementById("search");
   var swapEl = document.getElementById("swap");
   var hintEl = document.getElementById("hint");
 
@@ -74,6 +76,12 @@
     return s;
   }
 
+  // ตัด " (ตัวเลข)" ท้ายชื่อไฟล์ที่ดาวน์โหลดซ้ำ เช่น "INC433-691_HW5 (4).pdf" → "INC433-691_HW5.pdf"
+  // เฉพาะตัวเลขล้วนก่อนนามสกุล จึงไม่ตัดชื่อที่มีความหมาย เช่น "(A4 4 หน้าต่อแผ่น)"
+  function stripDup(name) {
+    return name.replace(/\s*\(\d+\)(?=\.[^.]+$)/, "");
+  }
+
   // ทำ file= ให้เข้ารหัสแค่ชั้นเดียวพอดี ตามที่ Obsidian ต้องการ
   function normalizeUrl(url) {
     var q = url.indexOf("?");
@@ -82,7 +90,7 @@
       var eq = p.indexOf("=");
       if (eq < 0) return p;
       var key = p.slice(0, eq);
-      return key === "file" ? key + "=" + encodeURIComponent(decodeAll(p.slice(eq + 1))) : p;
+      return key === "file" ? key + "=" + encodeURIComponent(stripDup(decodeAll(p.slice(eq + 1)))) : p;
     });
     return url.slice(0, q + 1) + parts.join("&");
   }
@@ -93,7 +101,16 @@
   }
 
   function closeOnDesktop() {
-    if (!isMobile()) setTimeout(function () { window.close(); }, 1000);
+    if (!isMobile()) setTimeout(function () { window.close(); }, 1200);
+  }
+
+  // คำค้นชื่อไฟล์หลัก: ตัดโฟลเดอร์ ตัดเลขดาวน์โหลดซ้ำ และตัดนามสกุล
+  function searchUrlOf(url) {
+    var file = fileOf(url);
+    if (!file) return "";
+    var base = stripDup(file.split("/").pop()).replace(/\.[^.]+$/, "");
+    return "obsidian://search?vault=" + encodeURIComponent(VAULTS[idx]) +
+      "&query=" + encodeURIComponent(base);
   }
 
   function vaultOf(url) {
@@ -115,6 +132,7 @@
   function render(auto) {
     var url = currentTarget();
     openEl.href = url || "obsidian://";
+    searchEl.href = searchUrlOf(url) || "obsidian://";
     fileEl.textContent = url ? "ไฟล์: " + (fileOf(url) || "(ไม่มี)") : "";
     targetEl.textContent = url || "(ไม่พบลิงก์ในหน้าเว็บ)";
     hintEl.textContent = "ชื่อคลังปัจจุบัน: " + VAULTS[idx];
