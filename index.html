@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>เปิดไฟล์ใน Obsidian</title>
+<style>
+  body { font-family: system-ui, "Segoe UI", sans-serif; margin: 0; padding: 24px;
+         background: #1e1e1e; color: #e8e8e8; }
+  main { max-width: 34rem; margin: 0 auto; }
+  h1 { font-size: 1.25rem; }
+  #target { word-break: break-all; font-size: .8rem; background: #2b2b2b;
+            padding: 8px; border-radius: 6px; }
+  button, a.btn { display: block; width: 100%; box-sizing: border-box; margin-top: 12px;
+            padding: 14px; font-size: 1rem; border-radius: 8px; border: 1px solid #555;
+            background: #2d6cdf; color: #fff; text-align: center; text-decoration: none;
+            cursor: pointer; }
+  a.btn.secondary, button.secondary { background: #3a3a3a; }
+  .hint { color: #aaa; font-size: .85rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>เปิดไฟล์ใน Obsidian</h1>
+  <p id="status">กำลังเตรียมเปิดแอป…</p>
+  <p id="target" class="hint"></p>
+  <a id="open" class="btn" href="#">เปิดแอป Obsidian (ปุ่มสำรอง)</a>
+  <button id="swap" class="secondary" type="button">สลับชื่อคลังสำรอง</button>
+  <p class="hint" id="hint"></p>
+</main>
+<script>
+(function () {
+  var VAULTS = ["ObsidianSyncTest", "simple-brain-vault"];
+  var idx = 0;
+
+  var statusEl = document.getElementById("status");
+  var targetEl = document.getElementById("target");
+  var openEl = document.getElementById("open");
+  var swapEl = document.getElementById("swap");
+  var hintEl = document.getElementById("hint");
+
+  function rawTarget() {
+    var h = location.hash.replace(/^#/, "");
+    if (h) return h;
+    var q = new URLSearchParams(location.search);
+    return q.get("url") || q.get("link") || q.get("obs") || "";
+  }
+
+  function decode(raw) {
+    try { return decodeURIComponent(raw); } catch (e) { return raw; }
+  }
+
+  function vaultOf(url) {
+    var m = /[?&]vault=([^&]*)/.exec(url);
+    return m ? m[1] : null;
+  }
+
+  function setVault(url, name) {
+    return url.replace(/([?&]vault=)[^&]*/, "$1" + name);
+  }
+
+  function currentTarget() {
+    var url = decode(rawTarget());
+    if (url.indexOf("obsidian://") !== 0) return "";
+    var v = vaultOf(url);
+    if (v) {
+      var i = VAULTS.indexOf(v);
+      if (i >= 0) idx = i;
+      url = setVault(url, VAULTS[idx]);
+    }
+    return url;
+  }
+
+  function render(auto) {
+    var url = currentTarget();
+    openEl.href = url || "obsidian://";
+    targetEl.textContent = url || "(ไม่พบลิงก์ในหน้าเว็บ)";
+    hintEl.textContent = "ชื่อคลังปัจจุบัน: " + VAULTS[idx];
+    if (!url) {
+      statusEl.textContent = "ไม่พบค่าลิงก์ — เปิดจากหน้า VAULT_INDEX.md อีกครั้ง";
+      return;
+    }
+    if (auto) {
+      statusEl.textContent = "กำลังเปิด Obsidian… ถ้าไม่เด้ง กดปุ่มด้านล่าง";
+      location.replace(url);
+    } else {
+      statusEl.textContent = "กดปุ่มเพื่อเปิดแอป Obsidian";
+    }
+  }
+
+  swapEl.addEventListener("click", function () {
+    idx = (idx + 1) % VAULTS.length;
+    render(false);
+  });
+
+  openEl.addEventListener("click", function (e) {
+    var url = currentTarget();
+    if (!url) { e.preventDefault(); return; }
+    e.preventDefault();
+    location.href = url;
+    setTimeout(function () { render(false); }, 700);
+  });
+
+  render(true);
+})();
+</script>
+</body>
+</html>
