@@ -24,7 +24,9 @@
 <main>
   <h1>เปิดไฟล์ใน Obsidian</h1>
   <p id="status">กำลังเตรียมเปิดแอป…</p>
+  <p id="file"></p>
   <p id="target" class="hint"></p>
+  <p class="hint">หากแอป Obsidian เด้งขึ้นมาแต่ไม่สลับหน้า แปลว่าไม่มีไฟล์ชื่อนี้อยู่ในโฟลเดอร์คลัง</p>
   <a id="open" class="btn" href="#">เปิดแอป Obsidian (ปุ่มสำรอง)</a>
   <button id="swap" class="secondary" type="button">สลับชื่อคลังสำรอง</button>
   <p class="hint" id="hint"></p>
@@ -44,6 +46,7 @@
   var idx = isMobile() ? 0 : 1;
 
   var statusEl = document.getElementById("status");
+  var fileEl = document.getElementById("file");
   var targetEl = document.getElementById("target");
   var openEl = document.getElementById("open");
   var swapEl = document.getElementById("swap");
@@ -60,6 +63,39 @@
     try { return decodeURIComponent(raw); } catch (e) { return raw; }
   }
 
+  // ถอดรหัสซ้อนหลายชั้น (%252F → %2F → /) จนไม่เหลือ % ที่ถอดได้อีก
+  function decodeAll(s) {
+    for (var i = 0; i < 5; i++) {
+      var d;
+      try { d = decodeURIComponent(s); } catch (e) { break; }
+      if (d === s) break;
+      s = d;
+    }
+    return s;
+  }
+
+  // ทำ file= ให้เข้ารหัสแค่ชั้นเดียวพอดี ตามที่ Obsidian ต้องการ
+  function normalizeUrl(url) {
+    var q = url.indexOf("?");
+    if (q < 0) return url;
+    var parts = url.slice(q + 1).split("&").map(function (p) {
+      var eq = p.indexOf("=");
+      if (eq < 0) return p;
+      var key = p.slice(0, eq);
+      return key === "file" ? key + "=" + encodeURIComponent(decodeAll(p.slice(eq + 1))) : p;
+    });
+    return url.slice(0, q + 1) + parts.join("&");
+  }
+
+  function fileOf(url) {
+    var m = /[?&]file=([^&]*)/.exec(url);
+    return m ? decodeAll(m[1]) : "";
+  }
+
+  function closeOnDesktop() {
+    if (!isMobile()) setTimeout(function () { window.close(); }, 1000);
+  }
+
   function vaultOf(url) {
     var m = /[?&]vault=([^&]*)/.exec(url);
     return m ? m[1] : null;
@@ -70,7 +106,7 @@
   }
 
   function currentTarget() {
-    var url = decode(rawTarget());
+    var url = normalizeUrl(decode(rawTarget()));
     if (url.indexOf("obsidian://") !== 0) return "";
     if (vaultOf(url)) url = setVault(url, VAULTS[idx]);
     return url;
@@ -79,6 +115,7 @@
   function render(auto) {
     var url = currentTarget();
     openEl.href = url || "obsidian://";
+    fileEl.textContent = url ? "ไฟล์: " + (fileOf(url) || "(ไม่มี)") : "";
     targetEl.textContent = url || "(ไม่พบลิงก์ในหน้าเว็บ)";
     hintEl.textContent = "ชื่อคลังปัจจุบัน: " + VAULTS[idx];
     if (!url) {
@@ -88,6 +125,7 @@
     if (auto) {
       statusEl.textContent = "กำลังเปิด Obsidian… ถ้าไม่เด้ง กดปุ่มด้านล่าง";
       location.replace(url);
+      closeOnDesktop();
     } else {
       statusEl.textContent = "กดปุ่มเพื่อเปิดแอป Obsidian";
     }
@@ -103,6 +141,7 @@
     if (!url) { e.preventDefault(); return; }
     e.preventDefault();
     location.href = url;
+    closeOnDesktop();
     setTimeout(function () { render(false); }, 700);
   });
 
