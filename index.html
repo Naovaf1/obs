@@ -31,8 +31,17 @@
 </main>
 <script>
 (function () {
-  var VAULTS = ["ObsidianSyncTest", "simple-brain-vault"];
-  var idx = 0;
+  var MOBILE_VAULT = "ObsidianSyncTest";
+  var DESKTOP_VAULT = "simple-brain-vault";
+  var VAULTS = [MOBILE_VAULT, DESKTOP_VAULT];
+
+  function isMobile() {
+    var d = navigator.userAgentData;
+    if (d && typeof d.mobile === "boolean" && d.mobile) return true;
+    return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "") ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  }
+  var idx = isMobile() ? 0 : 1;
 
   var statusEl = document.getElementById("status");
   var targetEl = document.getElementById("target");
@@ -63,12 +72,7 @@
   function currentTarget() {
     var url = decode(rawTarget());
     if (url.indexOf("obsidian://") !== 0) return "";
-    var v = vaultOf(url);
-    if (v) {
-      var i = VAULTS.indexOf(v);
-      if (i >= 0) idx = i;
-      url = setVault(url, VAULTS[idx]);
-    }
+    if (vaultOf(url)) url = setVault(url, VAULTS[idx]);
     return url;
   }
 
